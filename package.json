@@ -1,0 +1,1 @@
+{ "name": "bamseorap", "private": true, "type": "module", "dependencies": { "@google/genai": "^3.12.0", "@netlify/blobs": "^11.1.15" } }
