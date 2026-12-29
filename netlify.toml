@@ -1,6 +1,6 @@
 [build]
   publish = "docs"
   # 그림 서버가 바뀔 때만 다시 올린다 (올릴 때마다 크레딧이 들어서)
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify package.json package-lock.json netlify.toml"
+  ignore = "git diff --quiet HEAD^ HEAD -- netlify package.json package-lock.json netlify.toml"
 [functions]
   node_bundler = "esbuild"
