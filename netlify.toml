@@ -1,5 +1,7 @@
 [build]
   publish = "docs"
+  # 만들 것이 없다. Netlify 화면에 저장된 옛 명령이 실행되지 않게 덮어쓴다
+  command = "echo ok"
   # 그림 서버가 바뀔 때만 다시 올린다 (올릴 때마다 크레딧이 들어서)
   ignore = "git diff --quiet HEAD^ HEAD -- netlify package.json package-lock.json netlify.toml"
 [functions]
