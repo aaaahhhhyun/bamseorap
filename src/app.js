@@ -41,11 +41,12 @@ const weigh=xs=>{const w=E.map(()=>0);xs.filter(x=>!locked(x)).forEach(x=>{w[x.a
 
 let cols=0,fresh=null;addEventListener('resize',()=>{if(V==='home'&&getComputedStyle($('tray')).gridTemplateColumns.split(' ').length!==cols){home();knit($('home'))}});
 const monthly=xs=>{const n=new Date();for(const e of document.querySelectorAll('.mon'))e.textContent=`${cur.getFullYear()===n.getFullYear()?'':cur.getFullYear()+'년 '}${cur.getMonth()+1}월${V==='home'?'의 서랍':'의 감정 풍경'}`;for(const b of document.querySelectorAll('[data-mv="1"]'))b.disabled=cur.getFullYear()===n.getFullYear()&&cur.getMonth()===n.getMonth()};
-const bands=xs=>xs.map(x=>`<i style="background:linear-gradient(90deg,${E[x.a][1]},${E[x.b??x.a][1]})"></i>`).join('');
+// 같은 감정끼리 모아 비율만큼 길게, 비슷한 색끼리 나란히 두고 경계만 부드럽게 섞는다
+const HUE=[4,0,2,1,3],flow=xs=>{const w=weigh(xs),sum=w.reduce((a,b)=>a+b,0),L=HUE.filter(i=>w[i]).map(i=>[E[i][1],w[i]/sum*100]);let at=0;const st=[];L.forEach(([c,v],i)=>{const soft=k=>L[k]?Math.min(v,L[k][1])*.42:0;st.push(`${c} ${(at+soft(i-1)).toFixed(2)}%`,`${c} ${(at+v-soft(i+1)).toFixed(2)}%`);at+=v});return`linear-gradient(90deg,${st.join()})`};
 function home(){const now=new Date(),xs=month().sort((a,b)=>a.t-b.t);monthly();$('demo').hidden=!demo;$('cntm').textContent=xs.length?`구슬 ${xs.length}개를 모았어요`:'아직 넣어둔 꿈이 없어요';
  const due=all().find(x=>x.way==='seal'&&!locked(x)&&!x.seen);$('due').hidden=!due;if(due){$('due').innerHTML=bead(due.a,due.b,48).replace('class="bead ','style="width:48px" class="bead ')+`<span><small class="t13">30일 전에 봉인한 꿈이 열렸어요</small><b>${esc(due.title)}</b></span>${ico('caret-right')}`;$('due').onclick=()=>look1(due)}
  const today=mine.some(x=>new Date(x.t).toDateString()===now.toDateString()),dr=draft();$('hero').hidden=!!demo;$('herot').innerHTML=dr.text?'적다 만 꿈이<br>기다리고 있어요':today?'오늘 꿈은<br>잘 넣어뒀어요':'어젯밤 꿈,<br>아직 기억나요?';$('herob').innerHTML=(dr.text?'이어서 적기':today?'하나 더 넣기':'지금 적기');
- const vis=xs.filter(x=>!locked(x));$('strip').hidden=!vis.length;$('bar').innerHTML=bands(vis);
+ const vis=xs.filter(x=>!locked(x));$('strip').hidden=!vis.length;$('bar').style.background=vis.length?flow(vis):'';
  cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;$('tray').innerHTML=xs.map((x,i)=>`<button${x===fresh?' class="new"':''}>${locked(x)?drawer('lk'):drawer(x.way==='flow'?'dim':'op',bead(x.a,x.b,120))}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+`<div aria-hidden="true">${drawer('')}</div>`.repeat(fill);fresh=null;[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{if(b.classList.contains('pull'))return;b.classList.remove('new');b.classList.add('pull');setTimeout(()=>V==='home'&&look1(xs[i]),calm?0:380)})}
 for(const b of document.querySelectorAll('[data-mv]'))b.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+ +b.dataset.mv,1);go(V,1)};
 $('strip').onclick=()=>go('land');for(const b of [$('herob'),...document.querySelectorAll('[data-new]')])b.onclick=()=>$('new').click();$('logo').onclick=()=>go('start');// 외투 서랍: 한 번 누르면 열리고, 열린 서랍을 누르면 그 꿈으로 간다
@@ -121,7 +122,7 @@ async function redraw(){const x=seen;$('rthumb').src=await pic(x.scenes[x.pick??
 $('rgo').onclick=()=>{const n=$('note').value.trim();if(!n&&!R.a.length){say('달랐던 점을 하나만 골라주세요');return}const x=seen;tab=1;go('look');draw(x,{aspect:R.a,note:n})};
 
 /* 감정 풍경 */
-function land(){const xs=month().filter(x=>!locked(x)),w=weigh(xs),s=w.reduce((a,b)=>a+b,0)||1;monthly();const top=w.indexOf(Math.max(...w));$('landa').hidden=!xs.length;$('landn').textContent=xs.length?`${E[top][0]}이 가장 자주 찾아왔어요`:'아직 모은 색이 없어요';$('band').innerHTML=bands(xs.sort((a,b)=>a.t-b.t));
+function land(){const xs=month().filter(x=>!locked(x)),w=weigh(xs),s=w.reduce((a,b)=>a+b,0)||1;monthly();const top=w.indexOf(Math.max(...w));$('landa').hidden=!xs.length;$('landn').textContent=xs.length?`${E[top][0]}이 가장 자주 찾아왔어요`:'아직 모은 색이 없어요';$('band').style.background=xs.length?flow(xs):'';
  $('rate').innerHTML=w.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).map(([v,i])=>`<li>${bead(i,i,32)}<b>${E[i][0]}</b><span><i style="width:${v/s*100}%;background:${E[i][1]}"></i></span><em>${Math.round(v/s*100)}%</em></li>`).join('');
  const got=new Set(xs.map(x=>x.a+'-'+(x.b??x.a)));$('mat').innerHTML='<b></b>'+E.map(e=>`<b>${e[0]}</b>`).join('')+E.map((e,i)=>`<b>${e[0]}</b>`+E.map((f,j)=>bead(i,j,46,got.has(i+'-'+j)?'got':'off')).join('')).join('');$('matn').textContent=`두 감정이 섞여 만드는 25가지 중 ${got.size}가지`}
 
