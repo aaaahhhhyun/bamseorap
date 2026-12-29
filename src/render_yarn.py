@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright as P
 from PIL import Image
 import base64,io,os,pathlib
-O=pathlib.Path(__file__).parent.parent/'site/img/y';Z=pathlib.Path('/tmp/yarn_png');O.mkdir(exist_ok=True);Z.mkdir(exist_ok=True)
+O=pathlib.Path(__file__).parent.parent/'docs/img/y';Z=pathlib.Path('/tmp/yarn_png');O.mkdir(exist_ok=True);Z.mkdir(exist_ok=True)
 E=[('설렘','#f5a962','설레는'),('불안','#7488e6','불안한'),('그리움','#c187dd','그리운'),('평온','#78d0c0','평온한'),('기묘함','#e3de74','기묘한')]
 J=[('xx','감정 고르기 전','#cfcac2','#bdb7ae',3)]+[(f'{i}{j}',a[0] if i==j else a[2]+' '+b[0],a[1],b[1],i*5+j+1) for i,a in enumerate(E) for j,b in enumerate(E)]
 with P() as p:

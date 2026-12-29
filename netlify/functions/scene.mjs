@@ -22,7 +22,9 @@ const WHO = [
 const ASPECT = { 빛: "lighting", 장소: "place", 사람: "people", 분위기: "atmosphere", 색: "colours", 시점: "viewpoint" };
 const HEAVY = /자살|자해|죽고\s*싶|목숨을\s*끊|극단적\s*선택|스스로\s*목숨/;
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
+const PAGES = "https://aaaahhhhyun.github.io"; // 화면을 여는 GitHub 주소
+// 우리 화면에서 온 요청에만 응답을 읽게 해준다
+const cors = (req) => (req.headers.get("origin") === PAGES ? { "access-control-allow-origin": PAGES, vary: "origin" } : { vary: "origin" });
 const seoul = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 
 async function usage(ip) {
@@ -56,13 +58,16 @@ function prompt({ text, mood, style, who, aspect, note }) {
 }
 
 export default async (req, context) => {
+  const head = { "cache-control": "no-store", ...cors(req) };
+  const json = (body, status = 200) => Response.json(body, { status, headers: head });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...head, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
   const ready = !!Netlify.env.get("GEMINI_API_KEY");
   if (req.method === "GET") {
     if (!ready) return json({ on: false, left: 0 });
     return json({ on: true, left: (await usage(context.ip)).left });
   }
   const origin = req.headers.get("origin");
-  if (!origin || new URL(origin).host !== new URL(req.url).host) return json({ error: "밤서랍 안에서만 그릴 수 있어요" }, 403);
+  if (origin !== PAGES && origin !== new URL(req.url).origin) return json({ error: "밤서랍 안에서만 그릴 수 있어요" }, 403);
   if (!ready) return json({ error: "지금은 AI가 쉬고 있어요" }, 503);
 
   const b = await req.json().catch(() => null);
@@ -104,7 +109,7 @@ export default async (req, context) => {
     }
     // 큰 그림도 보낼 수 있도록 스트리밍으로 응답한다
     const body = new TextEncoder().encode(JSON.stringify({ image: `data:${img.mimeType || "image/png"};base64,${img.data}`, left: u.left - 1 }));
-    return new Response(new ReadableStream({ start(c) { for (let i = 0; i < body.length; i += 65536) c.enqueue(body.subarray(i, i + 65536)); c.close(); } }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    return new Response(new ReadableStream({ start(c) { for (let i = 0; i < body.length; i += 65536) c.enqueue(body.subarray(i, i + 65536)); c.close(); } }), { headers: { ...head, "content-type": "application/json" } });
   } catch (e) {
     await u.store.delete(u.key).catch(() => {});
     console.error("scene failed", e?.status, String(e?.message).slice(0, 300));
@@ -114,6 +119,6 @@ export default async (req, context) => {
 
 export const config = {
   path: "/api/scene",
-  method: ["GET", "POST"],
+  method: ["GET", "POST", "OPTIONS"],
   rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 20 },
 };

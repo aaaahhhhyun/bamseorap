@@ -1,4 +1,6 @@
-const $=i=>document.getElementById(i),KEY='bamseorap.v1',HOST=location.hostname,INCLAUDE=/claude/.test(HOST);
+const $=i=>document.getElementById(i),KEY='bamseorap.v1',HOST=location.hostname,INCLAUDE=/claude/.test(HOST),NL=/netlify\.app$/.test(HOST);
+// 화면을 GitHub에서 열어도 그림은 Netlify 함수가 그린다
+const API=(/github\.io$/.test(HOST)?'https://bamseorap.netlify.app':'')+'/api/scene';document.body.classList.toggle('nl',NL);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 // [이름, 색, 꾸미는 말]
 const E=[['설렘','#f5a962','설레는'],['불안','#7488e6','불안한'],['그리움','#c187dd','그리운'],['평온','#78d0c0','평온한'],['기묘함','#e3de74','기묘한']];
@@ -52,7 +54,8 @@ const count=()=>$('cnt').textContent=$('text').value.length>1200?`${$('text').va
 $('text').oninput=()=>{keepDraft();count();const b=$('text');b.style.height='auto';b.style.height=b.scrollHeight+'px'};$('title').oninput=keepDraft;
 $('new').onclick=()=>{demo=null;cur=new Date();const d=draft();D={a:null,b:null,tags:d.tags||[],scenes:[],who:0,style:0};$('text').value=d.text||'';$('title').value=d.title||'';chips();count();$('wt').textContent=nice(Date.now());go('write');$('text').focus({preventScroll:true})};
 const addTag=()=>{const i=$('tagin');if(!i)return;const t=i.value.trim().slice(0,12);i.value='';if(t&&!D.tags.includes(t))D.tags.push(t);i.onblur=null;chips();keepDraft()};
-$('toMood').onclick=()=>{const t=$('text').value.trim();if(!t){say('장면 하나만 적어주세요');$('text').focus();return}addTag();if(D.text!==t)D.scenes=[],D.pick=null;D.text=t;D.title=($('title').value.trim()||t.split(/[.\n!?]/)[0].slice(0,14)).slice(0,20);D.folk=FOLK.filter(f=>new RegExp(`(^|[^가-힣])(내 |우리 )?${f}(이|가|는|은|랑|와|과|의|를|을|도|한테|에게|하고|님|네|께서|들|[^가-힣]|$)`).test(t)).slice(0,3);go(D.folk.length&&!HEAVY.test(t)?'people':'feel')};
+const cutWord=t=>{t=t.trim();if(t.length<=14)return t;const c=t.slice(0,15),i=c.lastIndexOf(' ');return i>4?c.slice(0,i):t.slice(0,14)};
+$('toMood').onclick=()=>{const t=$('text').value.trim();if(!t){say('장면 하나만 적어주세요');$('text').focus();return}addTag();if(D.text!==t)D.scenes=[],D.pick=null;D.text=t;D.title=($('title').value.trim()||cutWord(t.split(/[.\n!?]/)[0])).slice(0,20);D.folk=FOLK.filter(f=>new RegExp(`(^|[^가-힣])(내 |우리 )?${f}(이|가|는|은|랑|와|과|의|를|을|도|한테|에게|하고|님|네|께서|들|[^가-힣]|$)`).test(t)).slice(0,3);go(D.folk.length&&!HEAVY.test(t)?'people':'feel')};
 function people(){const f=D.folk[0];$('pt').innerHTML=`꿈속 ${esc(D.folk.join(', '))}의 얼굴은<br>그리지 않을게요`;$('pq').textContent=(D.folk.length>1?'실제 사람을':f+((f.charCodeAt(f.length-1)-44032)%28?'을':'를'))+' 어떻게 그릴까요?';[...$('who').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===D.who))}
 $('who').onclick=e=>{const b=e.target.closest('button');if(b){D.who=[...$('who').children].indexOf(b);people()}};$('toFeel').onclick=()=>go('feel');
 
@@ -64,7 +67,7 @@ $('make').onclick=()=>{navigator.vibrate?.(12);$('spin').innerHTML=bead(D.a,D.b,
 
 /* 3. 오늘의 구슬 + AI 장면 */
 let AI={on:false,left:0},busy=null;
-const askAI=async()=>{try{const r=await fetch('/api/scene',{headers:{accept:'application/json'}});if(!r.ok||!/json/.test(r.headers.get('content-type')))throw 0;const j=await r.json();AI={on:!!j.on,left:j.left|0}}catch{AI={on:false,left:0}}if(V==='born'||V==='look')paintFrames();if(V==='redraw')redraw()};
+const askAI=async()=>{try{const r=await fetch(API,{headers:{accept:'application/json'}});if(!r.ok||!/json/.test(r.headers.get('content-type')))throw 0;const j=await r.json();AI={on:!!j.on,left:j.left|0}}catch{AI={on:false,left:0}}if(V==='born'||V==='look')paintFrames();if(V==='redraw')redraw()};
 const offWhy=()=>INCLAUDE?'이 미리보기에서는 AI 그리기가 꺼져 있어요. 공개 사이트에서 열려요.':AI.on?'오늘 그릴 수 있는 장면을 모두 그렸어요. 내일 다시 그릴 수 있어요.':'지금은 AI가 쉬고 있어요. 꿈을 넣어두면 나중에 그릴 수 있어요.';
 async function frame(el,x,btn){const s=x.scenes[x.pick??x.scenes.length-1];if(busy===x){el.className='frame wait';el.innerHTML=`<div class="orbit">${bead(x.a,x.b,88)}<u></u><u></u><u></u></div><p><b class="t17">서랍지기가 장면을 만들고 있어요</b><br><span class="c2">30초쯤 걸려요</span></p>`;knit(el);return}
  if(s){const u=await pic(s);el.className='frame';el.innerHTML=u?`<img src="${u}" alt="AI가 그린 꿈의 장면"><em>AI 재현 · ${STYLE.find(k=>k[0]===s.style)?.[1]||''}</em>`:'<p>그림을 찾지 못했어요</p>';return}
@@ -74,7 +77,7 @@ async function frame(el,x,btn){const s=x.scenes[x.pick??x.scenes.length-1];if(bu
  el.onclick=e=>{const k=e.target.closest('[data-k]');if(k){x.style=+k.dataset.k;for(const b of el.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',b===k)}else if(e.target.closest('[data-draw]'))draw(x,{})}}
 const shrink=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=1024;const s=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,1024,1024);ok(c.toDataURL('image/jpeg',.9))};i.onerror=no;i.src=u});
 async function draw(x,{aspect=[],note=''}){if(busy)return say('지금 그리는 장면이 끝나면 다시 눌러주세요');busy=x;paintFrames();
- try{const r=await fetch('/api/scene',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:x.text.slice(0,1500),title:x.title,mood:nameOf(x.a,x.b),style:STYLE[x.style||0][0],who:x.who||0,aspect,note})}),j=await r.json().catch(()=>({}));if(typeof j.left==='number')AI.left=j.left;if(!r.ok)throw Error(j.error||'장면을 그리지 못했어요. 잠시 뒤 다시 눌러주세요');
+ try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:x.text.slice(0,1500),title:x.title,mood:nameOf(x.a,x.b),style:STYLE[x.style||0][0],who:x.who||0,aspect,note})}),j=await r.json().catch(()=>({}));if(typeof j.left==='number')AI.left=j.left;if(!r.ok)throw Error(j.error||'장면을 그리지 못했어요. 잠시 뒤 다시 눌러주세요');
   const u=await shrink(j.image),id=Date.now().toString(36);await putPic(id,u);const style=STYLE[x.style||0][0];x=x.saved||x;x.scenes.push({id,style});x.pick=x.scenes.length-1;x.like=null;if(mine.includes(x))save();if(V!=='born'&&V!=='look')say('꿈의 장면이 완성됐어요')}
  catch(e){say(e instanceof TypeError?'연결이 끊겼어요. 다시 눌러주세요':e.message||'그림을 열지 못했어요',4500)}busy=null;paintFrames()}
 const paintFrames=()=>{if(V==='born')frame($('bscene'),D);if(V==='look'&&seen)look()};
