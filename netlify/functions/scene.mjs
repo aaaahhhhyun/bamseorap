@@ -24,7 +24,7 @@ const HEAVY = /자살|자해|죽고\s*싶|목숨을\s*끊|극단적\s*선택|스
 
 const PAGES = "https://aaaahhhhyun.github.io"; // 화면을 여는 GitHub 주소
 // 우리 화면에서 온 요청에만 응답을 읽게 해준다
-const cors = (req) => (req.headers.get("origin") === PAGES ? { "access-control-allow-origin": PAGES, vary: "origin" } : { vary: "origin" });
+const cors = (req) => (req.headers.get("origin") === PAGES ? { "access-control-allow-origin": PAGES, "access-control-expose-headers": "x-size", vary: "origin" } : { vary: "origin" });
 const seoul = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 
 async function usage(ip) {
@@ -40,6 +40,14 @@ async function usage(ip) {
     PER_MONTH() - blobs.length,
   ));
   return { store, left, key: `${day}/${me}/${randomUUID()}` };
+}
+
+const PICS = () => getStore({ name: "scene-pics", consistency: "strong" });
+const ID = /^\d{13}-[0-9a-f-]{36}$/;
+// 받아가지 않은 그림은 한 시간 뒤에 지운다
+async function sweep() {
+  const { blobs } = await PICS().list();
+  await Promise.all(blobs.filter((b) => Date.now() - parseInt(b.key) > 36e5).map((b) => PICS().delete(b.key)));
 }
 
 function prompt({ text, mood, style, who, aspect, note }) {
@@ -60,12 +68,25 @@ function prompt({ text, mood, style, who, aspect, note }) {
 export default async (req, context) => {
   const head = { "cache-control": "no-store", ...cors(req) };
   const json = (body, status = 200) => Response.json(body, { status, headers: head });
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...head, "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...head, "access-control-allow-methods": "GET, POST, DELETE", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
   const ready = !!Netlify.env.get("GEMINI_API_KEY");
+  const id = new URL(req.url).searchParams.get("id");
+  if (id !== null) {
+    if (!ID.test(id)) return json({ error: "그림을 찾지 못했어요" }, 400);
+    if (req.method === "DELETE") {
+      await PICS().delete(id);
+      return json({ ok: true });
+    }
+    const pic = req.method === "GET" && (await PICS().getWithMetadata(id, { type: "arrayBuffer" }));
+    if (!pic) return json({ error: "그림을 찾지 못했어요" }, 404);
+    const size = String(pic.data.byteLength);
+    return new Response(pic.data, { headers: { ...head, "content-type": pic.metadata.type, "content-length": size, "x-size": size } });
+  }
   if (req.method === "GET") {
     if (!ready) return json({ on: false, left: 0 });
     return json({ on: true, left: (await usage(context.ip)).left });
   }
+  if (req.method !== "POST") return json({ error: "지원하지 않는 요청이에요" }, 405);
   const origin = req.headers.get("origin");
   if (origin !== PAGES && origin !== new URL(req.url).origin) return json({ error: "밤서랍 안에서만 그릴 수 있어요" }, 403);
   if (!ready) return json({ error: "지금은 AI가 쉬고 있어요" }, 503);
@@ -107,9 +128,11 @@ export default async (req, context) => {
       console.log("no image", res.promptFeedback?.blockReason, res.candidates?.[0]?.finishReason);
       return json({ error: "이 장면은 AI가 그리지 못했어요. 표현을 조금 바꿔볼까요?", left: u.left }, 422);
     }
-    // 큰 그림도 보낼 수 있도록 스트리밍으로 응답한다
-    const body = new TextEncoder().encode(JSON.stringify({ image: `data:${img.mimeType || "image/png"};base64,${img.data}`, left: u.left - 1 }));
-    return new Response(new ReadableStream({ start(c) { for (let i = 0; i < body.length; i += 65536) c.enqueue(body.subarray(i, i + 65536)); c.close(); } }), { headers: { ...head, "content-type": "application/json" } });
+    // 그림은 잠깐 맡아두고 번호만 알려준다. 화면이 끝까지 받으면 지운다
+    const id = `${Date.now()}-${randomUUID()}`;
+    await PICS().set(id, Buffer.from(img.data, "base64"), { metadata: { type: img.mimeType || "image/png" } });
+    context.waitUntil(sweep());
+    return json({ id, left: u.left - 1 });
   } catch (e) {
     await u.store.delete(u.key).catch(() => {});
     console.error("scene failed", e?.status, String(e?.message).slice(0, 300));
@@ -119,6 +142,6 @@ export default async (req, context) => {
 
 export const config = {
   path: "/api/scene",
-  method: ["GET", "POST", "OPTIONS"],
-  rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 20 },
+  method: ["GET", "POST", "DELETE", "OPTIONS"],
+  rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 40 },
 };
