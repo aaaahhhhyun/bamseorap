@@ -6,5 +6,5 @@ D='/home/claude/ic/node_modules/@phosphor-icons/core/assets/'
 G=lambda f,n:re.search(r'<svg[^>]*>(.*)</svg>',open(D+f+'/'+n+'.svg').read(),re.S)[1]
 R='caret-left caret-right gear-six microphone lock-key download-simple link-simple export x dots-three trash plus archive palette wind copy clipboard-text sparkle pencil-simple-line eye shield-check user-focus moon-stars'.split()
 I={n:G('regular',n) for n in R};I.update({n+'-fill':G('fill',n+'-fill') for n in('archive','palette','lock-key','stop')});I['plus']=G('bold','plus-bold')
-p=p.replace('/*ICON*/',json.dumps(I))
+p=p.replace('/*ICON*/',json.dumps(I)).replace('/*LOCK*/',I['lock-key-fill'].replace('"',"'").replace('<','%3C').replace('>','%3E'))
 open('../docs/index.html','w').write(p);print(len(p))

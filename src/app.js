@@ -13,8 +13,8 @@ const ico=n=>`<svg class="ico" viewBox="0 0 256 256" aria-hidden="true">${ICON[n
 
 /* 구슬 자리 → 한 프레임에 하나씩 그려 넣기 */
 const bead=(a,b,s,st='')=>`<i class="bead ${st}" data-a="${a??''}" data-b="${b??''}" data-s="${s}">${st==='lock'?ico('lock-key-fill'):''}</i>`;
-// 나무 서랍 한 칸. op 열림, dim 살짝 열림, lk 잠김
-const drawer=(w,st,inner='')=>`<i class="dw ${st}" style="--w:url(img/d/w${w}.webp)"><i class="in"></i>${inner}<i class="fr"></i></i>`;
+// 서랍 한 칸. op 열림, dim 살짝 열림, lk 잠김
+const drawer=(st,inner='')=>`<i class="dw ${st}"><i class="in"></i>${inner}<i class="fr"></i></i>`;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const yarn=(a,b,big)=>`img/y/${a===''||a==null?'xx':`${a}${b===''||b==null?a:b}`}${big?'':'s'}.webp`;
 const knit=root=>{for(const el of root.querySelectorAll('.bead:not(:has(img))')){const i=new Image;i.alt='';i.decoding='async';i.src=yarn(el.dataset.a,el.dataset.b,+el.dataset.s>100);el.prepend(i)}};
@@ -46,7 +46,7 @@ function home(){const now=new Date(),xs=month().sort((a,b)=>a.t-b.t);monthly();$
  const due=all().find(x=>x.way==='seal'&&!locked(x)&&!x.seen);$('due').hidden=!due;if(due){$('due').innerHTML=bead(due.a,due.b,48).replace('class="bead ','style="width:48px" class="bead ')+`<span><small class="t13">30일 전에 봉인한 꿈이 열렸어요</small><b>${esc(due.title)}</b></span>${ico('caret-right')}`;$('due').onclick=()=>look1(due)}
  const today=mine.some(x=>new Date(x.t).toDateString()===now.toDateString()),dr=draft();$('hero').hidden=!!demo;$('herot').innerHTML=dr.text?'적다 만 꿈이<br>기다리고 있어요':today?'오늘 꿈은<br>잘 넣어뒀어요':'어젯밤 꿈,<br>아직 기억나요?';$('herob').innerHTML=(dr.text?'이어서 적기':today?'하나 더 넣기':'지금 적기');
  const vis=xs.filter(x=>!locked(x));$('strip').hidden=!vis.length;$('bar').innerHTML=bands(vis);
- cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;const wd=i=>[0,1,3,2,4][(i%cols+Math.floor(i/cols)*2)%5];$('tray').innerHTML=xs.map((x,i)=>`<button${x===fresh?' class="new"':''}>${locked(x)?drawer(wd(i),'lk'):drawer(wd(i),x.way==='flow'?'dim':'op',bead(x.a,x.b,120))}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+Array.from({length:fill},(_,i)=>`<div aria-hidden="true">${drawer(wd(xs.length+i),'')}</div>`).join('');fresh=null;[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{if(b.classList.contains('pull'))return;b.classList.remove('new');b.classList.add('pull');setTimeout(()=>V==='home'&&look1(xs[i]),calm?0:380)})}
+ cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;$('tray').innerHTML=xs.map((x,i)=>`<button${x===fresh?' class="new"':''}>${locked(x)?drawer('lk'):drawer(x.way==='flow'?'dim':'op',bead(x.a,x.b,120))}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+`<div aria-hidden="true">${drawer('')}</div>`.repeat(fill);fresh=null;[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{if(b.classList.contains('pull'))return;b.classList.remove('new');b.classList.add('pull');setTimeout(()=>V==='home'&&look1(xs[i]),calm?0:380)})}
 for(const b of document.querySelectorAll('[data-mv]'))b.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+ +b.dataset.mv,1);go(V,1)};
 $('strip').onclick=()=>go('land');for(const b of [$('herob'),...document.querySelectorAll('[data-new]')])b.onclick=()=>$('new').click();$('logo').onclick=()=>go('start');// 외투 서랍: 한 번 누르면 열리고, 열린 서랍을 누르면 그 꿈으로 간다
 for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{if(b.getAttribute('aria-expanded')!=='true'){for(const k of $('dws').children)k.setAttribute('aria-expanded',k===b);return}showDemo();look1(demo[+b.dataset.pick]);tab=1;look()};
@@ -103,7 +103,7 @@ $('seal').onclick=()=>$('ask').showModal();$('sealok').onclick=()=>{$('ask').clo
 
 /* 꿈 열어보기 */
 const look1=x=>{seen=x;tab=0;x.peek=0;if(x.way==='seal'&&!locked(x)&&!x.seen){x.seen=1;save()}go('look')};
-function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=L?drawer(0,'lk'):bead(x.a,x.b,116,x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('look').dataset.tab=tab;$('shareb').hidden=L;$('del').hidden=!!demo;$('segs').hidden=$('lb2').hidden=L||hide;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);
+function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=L?drawer('lk'):bead(x.a,x.b,116,x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('look').dataset.tab=tab;$('shareb').hidden=L;$('del').hidden=!!demo;$('segs').hidden=$('lb2').hidden=L||hide;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);
  $('shut').hidden=!L;if(L)$('shut').innerHTML=`<b class="t17" style="color:var(--y)">${Math.ceil((x.until-Date.now())/864e5)}일 뒤에 열려요</b><br>그때까지는 나도 볼 수 없어요.`;
  $('turnw').hidden=L||!hide;$('orig').textContent=x.text;$('fix').textContent='처음 쓴 그대로 보관돼요';$('ltag').hidden=!x.tags?.length;$('ltag').innerHTML=(x.tags||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join('');
  $('memos').innerHTML=x.memos.map(m=>`<p class="memo">${esc(m.s)}<small>${nice(m.t)}</small></p>`).join('');
