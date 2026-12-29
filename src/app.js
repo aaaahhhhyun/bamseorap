@@ -13,6 +13,9 @@ const ico=n=>`<svg class="ico" viewBox="0 0 256 256" aria-hidden="true">${ICON[n
 
 /* 구슬 자리 → 한 프레임에 하나씩 그려 넣기 */
 const bead=(a,b,s,st='')=>`<i class="bead ${st}" data-a="${a??''}" data-b="${b??''}" data-s="${s}">${st==='lock'?ico('lock-key-fill'):''}</i>`;
+// 나무 서랍 한 칸. op 열림, dim 살짝 열림, lk 잠김
+const drawer=(w,st,inner='')=>`<i class="dw ${st}" style="--w:url(img/d/w${w}.webp)"><i class="in"></i>${inner}<i class="fr"></i></i>`;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const yarn=(a,b,big)=>`img/y/${a===''||a==null?'xx':`${a}${b===''||b==null?a:b}`}${big?'':'s'}.webp`;
 const knit=root=>{for(const el of root.querySelectorAll('.bead:not(:has(img))')){const i=new Image;i.alt='';i.decoding='async';i.src=yarn(el.dataset.a,el.dataset.b,+el.dataset.s>100);el.prepend(i)}};
 
@@ -36,16 +39,17 @@ addEventListener('popstate',()=>{for(const d of document.querySelectorAll('dialo
 const month=()=>all().filter(x=>{const d=new Date(x.t);return d.getFullYear()===cur.getFullYear()&&d.getMonth()===cur.getMonth()});
 const weigh=xs=>{const w=E.map(()=>0);xs.filter(x=>!locked(x)).forEach(x=>{w[x.a]+=x.b==null?2:1;if(x.b!=null)w[x.b]++});return w};
 
-let cols=0;addEventListener('resize',()=>{if(V==='home'&&getComputedStyle($('tray')).gridTemplateColumns.split(' ').length!==cols){home();knit($('home'))}});
+let cols=0,fresh=null;addEventListener('resize',()=>{if(V==='home'&&getComputedStyle($('tray')).gridTemplateColumns.split(' ').length!==cols){home();knit($('home'))}});
 const monthly=xs=>{const n=new Date();for(const e of document.querySelectorAll('.mon'))e.textContent=`${cur.getFullYear()===n.getFullYear()?'':cur.getFullYear()+'년 '}${cur.getMonth()+1}월${V==='home'?'의 서랍':'의 감정 풍경'}`;for(const b of document.querySelectorAll('[data-mv="1"]'))b.disabled=cur.getFullYear()===n.getFullYear()&&cur.getMonth()===n.getMonth()};
 const bands=xs=>xs.map(x=>`<i style="background:linear-gradient(90deg,${E[x.a][1]},${E[x.b??x.a][1]})"></i>`).join('');
 function home(){const now=new Date(),xs=month().sort((a,b)=>a.t-b.t);monthly();$('demo').hidden=!demo;$('cntm').textContent=xs.length?`구슬 ${xs.length}개를 모았어요`:'아직 넣어둔 꿈이 없어요';
  const due=all().find(x=>x.way==='seal'&&!locked(x)&&!x.seen);$('due').hidden=!due;if(due){$('due').innerHTML=bead(due.a,due.b,48).replace('class="bead ','style="width:48px" class="bead ')+`<span><small class="t13">30일 전에 봉인한 꿈이 열렸어요</small><b>${esc(due.title)}</b></span>${ico('caret-right')}`;$('due').onclick=()=>look1(due)}
  const today=mine.some(x=>new Date(x.t).toDateString()===now.toDateString()),dr=draft();$('hero').hidden=!!demo;$('herot').innerHTML=dr.text?'적다 만 꿈이<br>기다리고 있어요':today?'오늘 꿈은<br>잘 넣어뒀어요':'어젯밤 꿈,<br>아직 기억나요?';$('herob').innerHTML=(dr.text?'이어서 적기':today?'하나 더 넣기':'지금 적기');
  const vis=xs.filter(x=>!locked(x));$('strip').hidden=!vis.length;$('bar').innerHTML=bands(vis);
- cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;$('tray').className=xs.length?'':'none';$('tray').innerHTML=xs.map((x,i)=>`<button data-i="${i}">${bead(x.a,x.b,98,locked(x)?'lock':x.way==='flow'?'dimmed':'')}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+'<div aria-hidden="true"><i class="hole"></i></div>'.repeat(fill);[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>look1(xs[i]))}
+ cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;const wd=i=>[0,1,3,2,4][(i%cols+Math.floor(i/cols)*2)%5];$('tray').innerHTML=xs.map((x,i)=>`<button${x===fresh?' class="new"':''}>${locked(x)?drawer(wd(i),'lk'):drawer(wd(i),x.way==='flow'?'dim':'op',bead(x.a,x.b,120))}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+Array.from({length:fill},(_,i)=>`<div aria-hidden="true">${drawer(wd(xs.length+i),'')}</div>`).join('');fresh=null;[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{if(b.classList.contains('pull'))return;b.classList.remove('new');b.classList.add('pull');setTimeout(()=>V==='home'&&look1(xs[i]),calm?0:380)})}
 for(const b of document.querySelectorAll('[data-mv]'))b.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+ +b.dataset.mv,1);go(V,1)};
-$('strip').onclick=()=>go('land');for(const b of [$('herob'),...document.querySelectorAll('[data-new]')])b.onclick=()=>$('new').click();$('logo').onclick=()=>go('start');for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{showDemo();look1(demo[+b.dataset.pick]);tab=1;look()};
+$('strip').onclick=()=>go('land');for(const b of [$('herob'),...document.querySelectorAll('[data-new]')])b.onclick=()=>$('new').click();$('logo').onclick=()=>go('start');// 외투 서랍: 한 번 누르면 열리고, 열린 서랍을 누르면 그 꿈으로 간다
+for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{if(b.getAttribute('aria-expanded')!=='true'){for(const k of $('dws').children)k.setAttribute('aria-expanded',k===b);return}showDemo();look1(demo[+b.dataset.pick]);tab=1;look()};
 function info(){const n=mine.length;$('men').textContent=n?`서랍지기가 구슬 ${n}개를 맡아두고 있어요.`:'꿈의 뜻은 꿈을 꾼 사람의 것이에요.'}
 
 /* 1. 적기 */
@@ -53,7 +57,7 @@ const DK='bamseorap.draft',draft=()=>{try{return JSON.parse(localStorage.getItem
 const chips=()=>{$('tags').innerHTML=D.tags.map(t=>`<button class="chip" aria-label="${esc(t)} 지우기">${esc(t)}${ico('x')}</button>`).join('')+(D.tags.length<8?'<input id="tagin" maxlength="12" aria-label="떠오른 상징 추가" placeholder="+ 바다, 계단" enterkeyhint="done">':'');[...$('tags').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{D.tags.splice(i,1);chips();keepDraft()});const t=$('tagin');if(t){t.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTag();$('tagin')?.focus()}};t.onblur=()=>t.value.trim()&&addTag()}};
 const count=()=>$('cnt').textContent=$('text').value.length>1200?`${$('text').value.length} / 1500`:'';
 $('text').oninput=()=>{keepDraft();count();const b=$('text');b.style.height='auto';b.style.height=b.scrollHeight+'px'};$('title').oninput=keepDraft;
-$('new').onclick=()=>{demo=null;cur=new Date();const d=draft();D={a:null,b:null,tags:d.tags||[],scenes:[],who:0,style:0};$('text').value=d.text||'';$('title').value=d.title||'';chips();count();$('wt').textContent=nice(Date.now());go('write');$('text').focus({preventScroll:true})};
+$('new').onclick=()=>{demo=null;cur=new Date();const d=draft();const h=V==='start'?H:{};D={a:h.a??null,b:h.b??null,tags:d.tags||[],scenes:[],who:0,style:0};$('text').value=d.text||'';$('title').value=d.title||'';chips();count();$('wt').textContent=nice(Date.now());go('write');$('text').focus({preventScroll:true})};
 const addTag=()=>{const i=$('tagin');if(!i)return;const t=i.value.trim().slice(0,12);i.value='';if(t&&!D.tags.includes(t))D.tags.push(t);i.onblur=null;chips();keepDraft()};
 const cutWord=t=>{t=t.trim();if(t.length<=14)return t;const c=t.slice(0,15),i=c.lastIndexOf(' ');return i>4?c.slice(0,i):t.slice(0,14)};
 $('toMood').onclick=()=>{const t=$('text').value.trim();if(!t){say('장면 하나만 적어주세요');$('text').focus();return}addTag();if(D.text!==t)D.scenes=[],D.pick=null;D.text=t;D.title=($('title').value.trim()||cutWord(t.split(/[.\n!?]/)[0])).slice(0,20);D.folk=FOLK.filter(f=>new RegExp(`(^|[^가-힣])(내 |우리 )?${f}(이|가|는|은|랑|와|과|의|를|을|도|한테|에게|하고|님|네|께서|들|[^가-힣]|$)`).test(t)).slice(0,3);go(D.folk.length&&!HEAVY.test(t)?'people':'feel')};
@@ -61,20 +65,28 @@ function people(){const f=D.folk[0];$('pt').innerHTML=`꿈속 ${esc(D.folk.join(
 $('who').onclick=e=>{const b=e.target.closest('button');if(b){D.who=[...$('who').children].indexOf(b);people()}};$('toFeel').onclick=()=>go('feel');
 
 /* 2. 감정 */
-$('emos').innerHTML=E.map((e,i)=>`<button data-i="${i}" style="--c:${e[1]}">${bead(i,i,60)}${e[0]}</button>`).join('');
-function feel(){const ok=D.a!=null;$('orbb').innerHTML=bead(D.a,D.b,340);$('oname').textContent=ok?nameOf(D.a,D.b):'아직 색이 없는 털실이에요';$('oname').style.color=ok?'':'var(--t3)';$('make').disabled=!ok;[...$('emos').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===D.a||i===D.b));knit($('feel'))}
-$('emos').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(D.a===i){D.a=D.b;D.b=null}else if(D.b===i)D.b=null;else if(D.a==null)D.a=i;else D.b=i;feel()};
+const EMOS=E.map((e,i)=>`<button data-i="${i}" style="--c:${e[1]}">${bead(i,i,60)}${e[0]}</button>`).join('');$('emos').innerHTML=$('temos').innerHTML=EMOS;
+const choose=(o,i)=>{if(o.a===i){o.a=o.b;o.b=null}else if(o.b===i)o.b=null;else if(o.a==null)o.a=i;else o.b=i},mark=(el,o)=>[...el.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===o.a||i===o.b));
+// 첫 화면 체험: 고른 색의 실이 날아가 구슬에 감긴다
+const H={a:null,b:null};let wt;
+function tryName(){const ok=H.a!=null;mark($('temos'),H);$('tname').textContent=!ok?'':H.b==null?`${E[H.a][0]} 실을 감았어요. 하나 더 섞어볼까요?`:`${nameOf(H.a,H.b)} 구슬이 됐어요`;$('tgo').textContent=ok?'이 구슬에 꿈 담기':'꿈 넣기'}
+$('temos').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,add=H.a!==i&&H.b!==i,ball=$('ball');choose(H,i);tryName();navigator.vibrate?.(8);clearTimeout(wt);const old=[...ball.children].at(-1);old.classList.remove('on');for(const k of [...ball.children])if(k!==old)k.remove();ball.insertAdjacentHTML('beforeend',bead(H.a,H.b,340,'on'));knit(ball);ball.classList.remove('go');void ball.offsetWidth;ball.classList.add('go');
+ const o=$('intro').getBoundingClientRect(),p=b.querySelector('.bead').getBoundingClientRect(),q=ball.getBoundingClientRect(),x1=p.x+p.width/2-o.x,y1=p.y+p.height/2-o.y,x2=q.x+q.width/2-o.x,y2=q.y+q.height*.35-o.y,mx=(x1+x2)/2,sag=Math.max(y1,y2)+46,tall=y1>q.bottom-o.y,d=tall?`M${x1} ${y1}C${x1+50} ${(y1+y2)/2+20} ${x2-70} ${(y1+y2)/2+60} ${x2} ${y2}`:`M${x1} ${y1}C${x1+30} ${sag} ${mx} ${sag} ${mx+(x2-x1)*.12} ${(y1+y2)/2}S${x2-20} ${y2-60} ${x2} ${y2}`;
+ $('yarn').innerHTML=add&&!calm?`<path pathLength="1" d="${d}" stroke="#0006" stroke-width="9"/><path pathLength="1" d="${d}" stroke="${E[i][1]}" stroke-width="6"/>`:'';wt=setTimeout(()=>{ball.classList.remove('go');while(ball.children.length>1)ball.firstChild.remove();ball.firstChild.classList.remove('on');$('yarn').innerHTML=''},1350)};
+function feel(){const ok=D.a!=null;$('orbb').innerHTML=bead(D.a,D.b,340);$('oname').textContent=ok?nameOf(D.a,D.b):'아직 색이 없는 털실이에요';$('oname').style.color=ok?'':'var(--t3)';$('make').disabled=!ok;mark($('emos'),D);knit($('feel'))}
+$('emos').onclick=e=>{const b=e.target.closest('button');if(b){choose(D,+b.dataset.i);feel()}};
 $('make').onclick=()=>{navigator.vibrate?.(12);$('spin').innerHTML=bead(D.a,D.b,220);$('mt').textContent=D.b==null?`${E[D.a][0]}을 감는 중…`:`${E[D.a][0]}과 ${E[D.b][0]}이 섞이는 중…`;go('melt');setTimeout(()=>{if(V==='melt')go('born')},2600)};
 
 /* 3. 오늘의 구슬 + AI 장면 */
 let AI={on:false,left:0},busy=null;
-const askAI=async()=>{try{const r=await fetch(API,{headers:{accept:'application/json'}});if(!r.ok||!/json/.test(r.headers.get('content-type')))throw 0;const j=await r.json();AI={on:!!j.on,left:j.left|0}}catch{AI={on:false,left:0}}if(V==='born'||V==='look')paintFrames();if(V==='redraw')redraw()};
-const offWhy=()=>INCLAUDE?'이 미리보기에서는 AI 그리기가 꺼져 있어요. 공개 사이트에서 열려요.':AI.on?'오늘 그릴 수 있는 장면을 모두 그렸어요. 내일 다시 그릴 수 있어요.':'지금은 AI가 쉬고 있어요. 꿈을 넣어두면 나중에 그릴 수 있어요.';
+const askAI=async()=>{try{const r=await fetch(API,{headers:{accept:'application/json'}});if(!r.ok||!/json/.test(r.headers.get('content-type')))throw 0;const j=await r.json();AI={on:!!j.on,left:j.left|0,by:j.by,why:j.why}}catch{AI={on:false,left:0}}for(const e of document.querySelectorAll('.by'))e.textContent=who2();if(V==='born'||V==='look')paintFrames();if(V==='redraw')redraw()};
+const who2=()=>AI.by==='both'?'Cloudflare나 Google의 AI':'Google의 그림 AI';
+const offWhy=()=>INCLAUDE?'이 미리보기에서는 AI 그리기가 꺼져 있어요. 공개 사이트에서 열려요.':AI.on?AI.why==='me'?'오늘 그릴 수 있는 장면을 모두 그렸어요. 내일 다시 그릴 수 있어요.':'오늘 준비한 그림이 모두 나갔어요. 꿈을 넣어두면 다음에 이어서 그릴 수 있어요.':'지금은 AI가 쉬고 있어요. 꿈을 넣어두면 나중에 그릴 수 있어요.';
 async function frame(el,x,btn){const s=x.scenes[x.pick??x.scenes.length-1];if(busy===x){el.className='frame wait';el.innerHTML=`<div class="orbit">${bead(x.a,x.b,88)}<u></u><u></u><u></u></div><p><b class="t17">서랍지기가 장면을 만들고 있어요</b><br><span class="c2">30초쯤 걸려요</span></p>`;knit(el);return}
  if(s){const u=await pic(s);el.className='frame';el.innerHTML=u?`<img src="${u}" alt="AI가 그린 꿈의 장면"><em>AI 재현 · ${STYLE.find(k=>k[0]===s.style)?.[1]||''}</em>`:'<p>그림을 찾지 못했어요</p>';return}
  el.className='frame empty';if(HEAVY.test(x.text)){el.innerHTML='<p>이 꿈은 그림으로 그리지 않고 글로만 지킬게요.<br><span class="c2 t13">깨어난 뒤에도 마음이 무겁다면 혼자 두지 말고 자살예방상담전화 109에 말해보세요. 24시간 열려 있어요.</span></p>';return}
  if(!AI.on||AI.left<1){el.innerHTML=`<p class="c2">${offWhy()}</p>`;return}
- el.innerHTML=`<h3 class="t17">이 꿈을 장면으로 그려볼까요?</h3><div class="styles">${STYLE.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===(x.style||0)}">${k[1]}</button>`).join('')}</div><button class="btn y" data-draw>AI로 장면 그리기</button><p class="t13 c3">누르면 꿈 글이 Google의 그림 AI로 전송돼요.<br>오늘 ${AI.left}번 더 그릴 수 있어요.</p>`;
+ el.innerHTML=`<h3 class="t17">이 꿈을 장면으로 그려볼까요?</h3><div class="styles">${STYLE.map((k,i)=>`<button data-k="${i}" aria-pressed="${i===(x.style||0)}">${k[1]}</button>`).join('')}</div><button class="btn y" data-draw>AI로 장면 그리기</button><p class="t13 c3">누르면 꿈 글이 ${who2()}로 전송돼요.<br>오늘 ${AI.left}번 더 그릴 수 있어요.</p>`;
  el.onclick=e=>{const k=e.target.closest('[data-k]');if(k){x.style=+k.dataset.k;for(const b of el.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',b===k)}else if(e.target.closest('[data-draw]'))draw(x,{})}}
 const shrink=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=1024;const s=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,1024,1024);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.9))};i.onerror=no;i.src=u});
 // 끝까지 받았는지 크기를 확인하고, 끊겼으면 다시 받는다
@@ -85,13 +97,13 @@ async function draw(x,{aspect=[],note=''}){if(busy)return say('지금 그리는 
  catch(e){say(e instanceof TypeError?'연결이 끊겼어요. 다시 눌러주세요':e.message||'그림을 열지 못했어요',4500)}busy=null;paintFrames()}
 const paintFrames=()=>{if(V==='born')frame($('bscene'),D);if(V==='look'&&seen)look()};
 function born(){$('bbead').innerHTML=bead(D.a,D.b,148);$('bname').textContent=nameOf(D.a,D.b);frame($('bscene'),D)}
-const put=way=>{const x={id:Date.now().toString(36),t:Date.now(),title:D.title,text:D.text,tags:D.tags,a:D.a,b:D.b,way,who:D.who,style:D.style,scenes:D.scenes,pick:D.pick,memos:[]};if(way==='seal')x.until=x.t+30*864e5;D.saved=x;if(busy===D)busy=x;mine.push(x);const ok=save();if(ok)try{localStorage.removeItem(DK)}catch{}go('home');if(ok)say(way==='keep'?'서랍에 넣었어요':way==='seal'?'30일 뒤에 서랍이 먼저 열려요':'어두운 구슬로 조용히 두었어요')};
+const put=way=>{const x={id:Date.now().toString(36),t:Date.now(),title:D.title,text:D.text,tags:D.tags,a:D.a,b:D.b,way,who:D.who,style:D.style,scenes:D.scenes,pick:D.pick,memos:[]};if(way==='seal')x.until=x.t+30*864e5;D.saved=x;if(busy===D)busy=x;mine.push(x);const ok=save();fresh=x;if(ok)try{localStorage.removeItem(DK)}catch{}go('home');if(ok)say(way==='keep'?'서랍에 넣었어요':way==='seal'?'30일 뒤에 서랍이 먼저 열려요':'어두운 구슬로 조용히 두었어요')};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d)d.close()};
 $('seal').onclick=()=>$('ask').showModal();$('sealok').onclick=()=>{$('ask').close();put('seal')};$('flow').onclick=()=>put('flow');$('keep').onclick=()=>put('keep');
 
 /* 꿈 열어보기 */
 const look1=x=>{seen=x;tab=0;x.peek=0;if(x.way==='seal'&&!locked(x)&&!x.seen){x.seen=1;save()}go('look')};
-function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=bead(x.a,x.b,L?240:116,L?'lock':x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('look').dataset.tab=tab;$('shareb').hidden=L;$('del').hidden=!!demo;$('segs').hidden=$('lb2').hidden=L||hide;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);
+function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=L?drawer(0,'lk'):bead(x.a,x.b,116,x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('look').dataset.tab=tab;$('shareb').hidden=L;$('del').hidden=!!demo;$('segs').hidden=$('lb2').hidden=L||hide;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);
  $('shut').hidden=!L;if(L)$('shut').innerHTML=`<b class="t17" style="color:var(--y)">${Math.ceil((x.until-Date.now())/864e5)}일 뒤에 열려요</b><br>그때까지는 나도 볼 수 없어요.`;
  $('turnw').hidden=L||!hide;$('orig').textContent=x.text;$('fix').textContent='처음 쓴 그대로 보관돼요';$('ltag').hidden=!x.tags?.length;$('ltag').innerHTML=(x.tags||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join('');
  $('memos').innerHTML=x.memos.map(m=>`<p class="memo">${esc(m.s)}<small>${nice(m.t)}</small></p>`).join('');
@@ -154,5 +166,5 @@ if(SR&&!INCLAUDE){$('mic').hidden=$('micnote').hidden=false;$('mic').innerHTML=i
 for(const p of document.querySelectorAll('.word'))p.innerHTML=`<svg viewBox="0 0 190 62" role="img" aria-label="밤서랍"><path fill-rule="evenodd" d="${WORD}"/></svg>`;
 document.querySelectorAll('[data-i]').forEach(e=>{const n=e.dataset.i;if(ICON[n])e.innerHTML=ico(n)+e.innerHTML});
 
-go(mine.length?'home':'start');
+tryName();go(mine.length?'home':'start');
 askAI();
