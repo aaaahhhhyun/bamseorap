@@ -14,7 +14,7 @@ const ico=n=>`<svg class="ico" viewBox="0 0 256 256" aria-hidden="true">${ICON[n
 /* 구슬 자리 → 한 프레임에 하나씩 그려 넣기 */
 const bead=(a,b,s,st='')=>`<i class="bead ${st}" data-a="${a??''}" data-b="${b??''}" data-s="${s}">${st==='lock'?ico('lock-key-fill'):''}</i>`;
 const yarn=(a,b,big)=>`img/y/${a===''||a==null?'xx':`${a}${b===''||b==null?a:b}`}${big?'':'s'}.webp`;
-const knit=root=>{for(const el of root.querySelectorAll('.bead:not(:has(img))')){const i=new Image;i.alt='';i.decoding='async';i.src=yarn(el.dataset.a,el.dataset.b,+el.dataset.s>90);el.prepend(i)}};
+const knit=root=>{for(const el of root.querySelectorAll('.bead:not(:has(img))')){const i=new Image;i.alt='';i.decoding='async';i.src=yarn(el.dataset.a,el.dataset.b,+el.dataset.s>100);el.prepend(i)}};
 
 /* 저장 */
 let mine=[],demo=null,cur=new Date(),D={},V='',seen=null,tab=0;
@@ -28,24 +28,25 @@ const pic=async s=>s.src||(pics[s.id]??=await tx('readonly',o=>o.get(s.id)).catc
 const all=()=>demo||mine,locked=x=>x.way==='seal'&&Date.now()<x.until,WAY=x=>x.way==='flow'?'흘려보냄':x.way==='seal'?(locked(x)?'봉인':'봉인 풀림'):'간직';
 const pad=n=>String(n).padStart(2,'0'),dot=t=>{const d=new Date(t);return pad(d.getMonth()+1)+'.'+pad(d.getDate())},clock=t=>{const d=new Date(t);return`${d.getHours()<12?'오전':'오후'} ${d.getHours()%12||12}:${pad(d.getMinutes())}`},nice=t=>{const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일 ${clock(t)}`};
 
-const PARENT={write:'home',people:'write',feel:()=>D.folk?.length&&!HEAVY.test(D.text)?'people':'write',born:'feel',look:'home',redraw:'look',share:'look',info:'home',land:'home',home:'home',melt:'feel'};
-const go=(v,keep)=>{stopMic();const ch=v!==V;V=v;for(const s of document.querySelectorAll('section'))s.hidden=s.id!==v;document.body.dataset.v=v;$('tabs').hidden=!['home','land'].includes(v);for(const b of $('tabs').querySelectorAll('[data-go]'))b.toggleAttribute('aria-current',b.dataset.go===v),b.dataset.go===v&&b.setAttribute('aria-current','page');if(!keep){const b=$(v).querySelector('.body');if(b)b.scrollTop=0}
+const PARENT={write:'home',people:'write',feel:()=>D.folk?.length&&!HEAVY.test(D.text)?'people':'write',born:'feel',look:'home',redraw:'look',share:'look',info:'home',land:'home',home:'home',melt:'feel',start:'home'};
+const go=(v,keep)=>{stopMic();const ch=v!==V;V=v;for(const s of document.querySelectorAll('section'))s.hidden=s.id!==v;document.body.dataset.v=v;for(const b of $('nav').children)b.toggleAttribute('aria-current',b.dataset.go===v),b.dataset.go===v&&b.setAttribute('aria-current','page');if(!keep)scrollTo(0,0);
  if(ch&&v!=='home'&&v!=='start'&&history.state?.k!==1)try{history.pushState({k:1},'')}catch{}({home,feel,born,look,redraw,share,land,people,info}[v]||(()=>{}))();knit($(v));if(ch)$(v).focus({preventScroll:true})};
 const back=()=>{const p=PARENT[V]||'home';go(typeof p==='function'?p():p)};
-addEventListener('popstate',()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();if(V!=='start'&&V!=='home')back()});
+addEventListener('popstate',()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();if(V!=='home')back()});
 const month=()=>all().filter(x=>{const d=new Date(x.t);return d.getFullYear()===cur.getFullYear()&&d.getMonth()===cur.getMonth()});
 const weigh=xs=>{const w=E.map(()=>0);xs.filter(x=>!locked(x)).forEach(x=>{w[x.a]+=x.b==null?2:1;if(x.b!=null)w[x.b]++});return w};
 
-const monthly=xs=>{const n=new Date();for(const e of document.querySelectorAll('.mon'))e.textContent=`${cur.getFullYear()===n.getFullYear()?'':cur.getFullYear()+'년 '}${cur.getMonth()+1}월${V==='home'?'의 서랍':''}`;for(const b of document.querySelectorAll('[data-mv="1"]'))b.disabled=cur.getFullYear()===n.getFullYear()&&cur.getMonth()===n.getMonth()};
+let cols=0;addEventListener('resize',()=>{if(V==='home'&&getComputedStyle($('tray')).gridTemplateColumns.split(' ').length!==cols){home();knit($('home'))}});
+const monthly=xs=>{const n=new Date();for(const e of document.querySelectorAll('.mon'))e.textContent=`${cur.getFullYear()===n.getFullYear()?'':cur.getFullYear()+'년 '}${cur.getMonth()+1}월${V==='home'?'의 서랍':'의 감정 풍경'}`;for(const b of document.querySelectorAll('[data-mv="1"]'))b.disabled=cur.getFullYear()===n.getFullYear()&&cur.getMonth()===n.getMonth()};
 const bands=xs=>xs.map(x=>`<i style="background:linear-gradient(90deg,${E[x.a][1]},${E[x.b??x.a][1]})"></i>`).join('');
 function home(){const now=new Date(),xs=month().sort((a,b)=>a.t-b.t);monthly();$('demo').hidden=!demo;$('cntm').textContent=xs.length?`구슬 ${xs.length}개를 모았어요`:'아직 넣어둔 꿈이 없어요';
  const due=all().find(x=>x.way==='seal'&&!locked(x)&&!x.seen);$('due').hidden=!due;if(due){$('due').innerHTML=bead(due.a,due.b,48).replace('class="bead ','style="width:48px" class="bead ')+`<span><small class="t13">30일 전에 봉인한 꿈이 열렸어요</small><b>${esc(due.title)}</b></span>${ico('caret-right')}`;$('due').onclick=()=>look1(due)}
- const today=mine.some(x=>new Date(x.t).toDateString()===now.toDateString()),dr=draft();$('hero').hidden=!!demo;$('herot').innerHTML=dr.text?'적다 만 꿈이<br>기다리고 있어요':today?'오늘 꿈은<br>잘 넣어뒀어요':'어젯밤 꿈,<br>아직 기억나요?';$('herob').innerHTML=(dr.text?'이어서 적기':today?'하나 더 넣기':'지금 적기')+ico('caret-right');
+ const today=mine.some(x=>new Date(x.t).toDateString()===now.toDateString()),dr=draft();$('hero').hidden=!!demo;$('herot').innerHTML=dr.text?'적다 만 꿈이<br>기다리고 있어요':today?'오늘 꿈은<br>잘 넣어뒀어요':'어젯밤 꿈,<br>아직 기억나요?';$('herob').innerHTML=(dr.text?'이어서 적기':today?'하나 더 넣기':'지금 적기');
  const vis=xs.filter(x=>!locked(x));$('strip').hidden=!vis.length;$('bar').innerHTML=bands(vis);
- const fill=Math.max(6,Math.ceil(xs.length/3)*3)-xs.length;$('tray').className=xs.length?'':'none';$('tray').innerHTML=xs.map((x,i)=>`<button data-i="${i}">${bead(x.a,x.b,78,locked(x)?'lock':x.way==='flow'?'dimmed':'')}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+'<div aria-hidden="true"><i class="hole"></i></div>'.repeat(fill);[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>look1(xs[i]))}
+ cols=getComputedStyle($('tray')).gridTemplateColumns.split(' ').length;const fill=Math.max(cols*2,Math.ceil(xs.length/cols)*cols)-xs.length;$('tray').className=xs.length?'':'none';$('tray').innerHTML=xs.map((x,i)=>`<button data-i="${i}">${bead(x.a,x.b,98,locked(x)?'lock':x.way==='flow'?'dimmed':'')}<b>${locked(x)?'봉인된 꿈':esc(x.title)}</b><small>${new Date(x.t).getDate()}일 · ${WAY(x)}</small></button>`).join('')+'<div aria-hidden="true"><i class="hole"></i></div>'.repeat(fill);[...$('tray').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>look1(xs[i]))}
 for(const b of document.querySelectorAll('[data-mv]'))b.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+ +b.dataset.mv,1);go(V,1)};
-$('strip').onclick=()=>go('land');$('hero').onclick=()=>$('new').click();
-function info(){const n=mine.length;$('men').textContent=n?`지금까지 구슬 ${n}개를 맡아두고 있어요`:'첫 꿈을 기다리고 있어요'}
+$('strip').onclick=()=>go('land');for(const b of [$('herob'),...document.querySelectorAll('[data-new]')])b.onclick=()=>$('new').click();$('logo').onclick=()=>go('start');for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{showDemo();look1(demo[+b.dataset.pick]);tab=1;look()};
+function info(){const n=mine.length;$('men').textContent=n?`서랍지기가 구슬 ${n}개를 맡아두고 있어요.`:'꿈의 뜻은 꿈을 꾼 사람의 것이에요.'}
 
 /* 1. 적기 */
 const DK='bamseorap.draft',draft=()=>{try{return JSON.parse(localStorage.getItem(DK))||{}}catch{return{}}},keepDraft=()=>{try{const d={text:$('text').value,title:$('title').value,tags:D.tags||[]};d.text.trim()?localStorage.setItem(DK,JSON.stringify(d)):localStorage.removeItem(DK)}catch{}};
@@ -60,10 +61,10 @@ function people(){const f=D.folk[0];$('pt').innerHTML=`꿈속 ${esc(D.folk.join(
 $('who').onclick=e=>{const b=e.target.closest('button');if(b){D.who=[...$('who').children].indexOf(b);people()}};$('toFeel').onclick=()=>go('feel');
 
 /* 2. 감정 */
-$('emos').innerHTML=E.map((e,i)=>`<button data-i="${i}" style="--c:${e[1]}">${bead(i,i,46)}${e[0]}</button>`).join('');
-function feel(){const ok=D.a!=null;$('orbb').innerHTML=bead(D.a,D.b,184);$('oname').textContent=ok?nameOf(D.a,D.b):'아직 색이 없는 털실이에요';$('oname').style.color=ok?'':'var(--t3)';$('make').disabled=!ok;[...$('emos').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===D.a||i===D.b));knit($('feel'))}
+$('emos').innerHTML=E.map((e,i)=>`<button data-i="${i}" style="--c:${e[1]}">${bead(i,i,60)}${e[0]}</button>`).join('');
+function feel(){const ok=D.a!=null;$('orbb').innerHTML=bead(D.a,D.b,340);$('oname').textContent=ok?nameOf(D.a,D.b):'아직 색이 없는 털실이에요';$('oname').style.color=ok?'':'var(--t3)';$('make').disabled=!ok;[...$('emos').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===D.a||i===D.b));knit($('feel'))}
 $('emos').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(D.a===i){D.a=D.b;D.b=null}else if(D.b===i)D.b=null;else if(D.a==null)D.a=i;else D.b=i;feel()};
-$('make').onclick=()=>{navigator.vibrate?.(12);$('spin').innerHTML=bead(D.a,D.b,154);$('mt').textContent=D.b==null?`${E[D.a][0]}을 감는 중…`:`${E[D.a][0]}과 ${E[D.b][0]}이 섞이는 중…`;go('melt');setTimeout(()=>{if(V==='melt')go('born')},2600)};
+$('make').onclick=()=>{navigator.vibrate?.(12);$('spin').innerHTML=bead(D.a,D.b,220);$('mt').textContent=D.b==null?`${E[D.a][0]}을 감는 중…`:`${E[D.a][0]}과 ${E[D.b][0]}이 섞이는 중…`;go('melt');setTimeout(()=>{if(V==='melt')go('born')},2600)};
 
 /* 3. 오늘의 구슬 + AI 장면 */
 let AI={on:false,left:0},busy=null;
@@ -90,15 +91,15 @@ $('seal').onclick=()=>$('ask').showModal();$('sealok').onclick=()=>{$('ask').clo
 
 /* 꿈 열어보기 */
 const look1=x=>{seen=x;tab=0;x.peek=0;if(x.way==='seal'&&!locked(x)&&!x.seen){x.seen=1;save()}go('look')};
-function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=bead(x.a,x.b,L?164:76,L?'lock':x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('shareb').hidden=$('mshare').hidden=L;$('more').hidden=!!demo;$('segs').hidden=L;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);$('p0').hidden=L||!!tab;$('p1').hidden=L||!tab;
+function look(){const x=seen,L=locked(x),hide=x.way==='flow'&&!x.peek;$('lh').className=L?'big':'';$('lb').innerHTML=bead(x.a,x.b,L?240:116,L?'lock':x.way==='flow'?'dimmed':'');$('lt').textContent=L?'봉인된 꿈':x.title;$('lm').textContent=L?'':nameOf(x.a,x.b);$('ld').textContent=`${nice(x.t)} · ${WAY(x)}`;$('look').dataset.tab=tab;$('shareb').hidden=L;$('del').hidden=!!demo;$('segs').hidden=$('lb2').hidden=L||hide;$('t0').setAttribute('aria-pressed',!tab);$('t1').setAttribute('aria-pressed',!!tab);
  $('shut').hidden=!L;if(L)$('shut').innerHTML=`<b class="t17" style="color:var(--y)">${Math.ceil((x.until-Date.now())/864e5)}일 뒤에 열려요</b><br>그때까지는 나도 볼 수 없어요.`;
- $('turnw').hidden=!hide;$('pb').hidden=hide;$('orig').textContent=x.text;$('fix').textContent='처음 쓴 그대로 보관돼요';$('ltag').hidden=!x.tags?.length;$('ltag').innerHTML=(x.tags||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join('');
+ $('turnw').hidden=L||!hide;$('orig').textContent=x.text;$('fix').textContent='처음 쓴 그대로 보관돼요';$('ltag').hidden=!x.tags?.length;$('ltag').innerHTML=(x.tags||[]).map(t=>`<span class="chip">${esc(t)}</span>`).join('');
  $('memos').innerHTML=x.memos.map(m=>`<p class="memo">${esc(m.s)}<small>${nice(m.t)}</small></p>`).join('');
- if(tab){frame($('lscene'),x);const has=x.scenes.length>0&&busy!==x;$('after').hidden=!has;$('hist').innerHTML='';if(x.scenes.length>1&&busy!==x)x.scenes.forEach(async(s,i)=>{const b=document.createElement('button');b.setAttribute('aria-pressed',i===(x.pick??x.scenes.length-1));b.setAttribute('aria-label',`${i+1}번째 장면`);b.onclick=()=>{x.pick=i;save();look()};$('hist').append(b);const u=await pic(s);if(u)b.innerHTML=`<img src="${u}" alt="">`});$('like').innerHTML=LIKE.map((t,i)=>`<button class="chip" aria-pressed="${x.like===i}">${t}</button>`).join('');[...$('like').children].forEach((b,i)=>b.onclick=()=>{x.like=i;save();look();if(i)say('달랐던 점을 알려주면 다시 그려요')})}
+ if(!L&&!hide){frame($('lscene'),x);const has=x.scenes.length>0&&busy!==x;$('after').hidden=!has;$('hist').innerHTML='';if(x.scenes.length>1&&busy!==x)x.scenes.forEach(async(s,i)=>{const b=document.createElement('button');b.setAttribute('aria-pressed',i===(x.pick??x.scenes.length-1));b.setAttribute('aria-label',`${i+1}번째 장면`);b.onclick=()=>{x.pick=i;save();look()};$('hist').append(b);const u=await pic(s);if(u)b.innerHTML=`<img src="${u}" alt="">`});$('like').innerHTML=LIKE.map((t,i)=>`<button class="chip" aria-pressed="${x.like===i}">${t}</button>`).join('');[...$('like').children].forEach((b,i)=>b.onclick=()=>{x.like=i;save();look();if(i)say('달랐던 점을 알려주면 다시 그려요')})}
  knit($('look'))}
 $('t0').onclick=()=>{tab=0;look()};$('t1').onclick=()=>{tab=1;look()};$('peek').onclick=()=>{seen.peek=1;look()};
 const addMemo=()=>{const s=$('memo').value.trim();if(!s)return $('memo').focus();seen.memos.push({t:Date.now(),s});save();$('memo').value='';look()};$('addmemo').onclick=addMemo;
-$('memo').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)addMemo()};$('more').onclick=()=>$('menu').showModal();$('mshare').onclick=()=>{$('menu').close();go('share')};$('del').onclick=()=>{$('menu').close();$('sure').showModal()};
+$('memo').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)addMemo()};$('del').onclick=()=>$('sure').showModal();
 $('delok').onclick=()=>{$('sure').close();const x=seen;mine=mine.filter(k=>k!==x);save();go('home');say('꿈을 지웠어요');for(const s of x.scenes)tx('readwrite',o=>o.delete(s.id)).catch(()=>{})};
 
 /* 다시 그리기 */
@@ -109,7 +110,7 @@ $('rgo').onclick=()=>{const n=$('note').value.trim();if(!n&&!R.a.length){say('�
 
 /* 감정 풍경 */
 function land(){const xs=month().filter(x=>!locked(x)),w=weigh(xs),s=w.reduce((a,b)=>a+b,0)||1;monthly();const top=w.indexOf(Math.max(...w));$('landa').hidden=!xs.length;$('landn').textContent=xs.length?`${E[top][0]}이 가장 자주 찾아왔어요`:'아직 모은 색이 없어요';$('band').innerHTML=bands(xs.sort((a,b)=>a.t-b.t));
- $('rate').innerHTML=w.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).map(([v,i])=>`<li>${bead(i,i,26)}<b>${E[i][0]}</b><span><i style="width:${v/s*100}%;background:${E[i][1]}"></i></span><em>${Math.round(v/s*100)}%</em></li>`).join('');
+ $('rate').innerHTML=w.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).map(([v,i])=>`<li>${bead(i,i,32)}<b>${E[i][0]}</b><span><i style="width:${v/s*100}%;background:${E[i][1]}"></i></span><em>${Math.round(v/s*100)}%</em></li>`).join('');
  const got=new Set(xs.map(x=>x.a+'-'+(x.b??x.a)));$('mat').innerHTML='<b></b>'+E.map(e=>`<b>${e[0]}</b>`).join('')+E.map((e,i)=>`<b>${e[0]}</b>`+E.map((f,j)=>bead(i,j,46,got.has(i+'-'+j)?'got':'off')).join('')).join('');$('matn').textContent=`두 감정이 섞여 만드는 25가지 중 ${got.size}가지`}
 
 /* 나누기: 색과 제목만 */
@@ -140,7 +141,7 @@ $('pgo').onclick=()=>{const v=$('ptext').value;if(!v.trim()){$('perr').textConte
  if(!add.length){mine=old;$('perr').textContent=`꿈 ${got.length}개가 이미 모두 서랍에 있어요.`;return}demo=null;mine.sort((a,b)=>a.t-b.t);if(!save()){mine=old;$('perr').textContent='이 브라우저에 저장할 공간이 없어요.';return}
  $('paste').close();cur=new Date(Math.max(...add.map(x=>x.t)));go('home');say(`꿈 ${add.length}개를 서랍에 넣었어요${got.length>add.length?`. ${got.length-add.length}개는 이미 있어요`:''}`,4000)};
 for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>go(b.dataset.go);for(const b of document.querySelectorAll('[data-back]'))b.onclick=back;
-$('enter').onclick=()=>go('home');
+
 /* 예시 서랍 (저장되지 않음) */
 const showDemo=()=>{const n=new Date(),base=n.getDate()>9?new Date(n.getFullYear(),n.getMonth(),1):new Date(n.getFullYear(),n.getMonth()-1,1),Y=base.getFullYear(),M=base.getMonth(),x=(d,title,text,a,b,way='keep',tags=[],src)=>{const t=+new Date(Y,M,d,7,12);return{id:'x'+d,t,title,text,tags,a,b,way,until:way==='seal'?Date.now()+20*864e5:0,memos:[],style:0,scenes:src?[{src:`img/${src}.webp`,style:'felt'}]:[]}};cur=base;
 const old=x(1,'선착순 신청','친구와 같은 고등학교에 다니고 있었다. 수강신청이 선착순이라 하고 있는데 갑자기 사람들이 좀비처럼 몰려왔다. 도망치다가 화장실 칸에 숨어서 신청했다.',1,2,'seal',['화장실','수강신청'],'signup');old.t=+n-31*864e5;old.until=old.t+30*864e5;
@@ -149,10 +150,9 @@ for(const b of document.querySelectorAll('[data-demo]'))b.onclick=showDemo;$('un
 
 /* 30초 말로 남기기 */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mt;function stopMic(){clearTimeout(mt);try{rec?.stop()}catch{}}
-if(!SR||INCLAUDE)document.querySelector('.with').style.gridTemplateColumns='1fr';
-if(SR&&!INCLAUDE){$('mic').hidden=$('micnote').hidden=false;$('mic').innerHTML=ico('microphone');$('mic').onclick=()=>{if(rec)return stopMic();const base=$('text').value;try{rec=new SR;rec.lang='ko-KR';rec.continuous=rec.interimResults=true;rec.onresult=e=>{$('text').value=((base?base+' ':'')+[...e.results].map(r=>r[0].transcript).join(' ')).slice(0,1500)};rec.onerror=()=>say('목소리를 듣지 못했어요. 글로 적어주세요');rec.onend=()=>{rec=null;clearTimeout(mt);$('mic').classList.remove('on');$('mic').innerHTML=ico('microphone');$('text').oninput()};rec.start();$('mic').classList.add('on');$('mic').innerHTML=ico('stop-fill');say('듣고 있어요. 30초 동안 말해주세요');mt=setTimeout(stopMic,3e4)}catch{rec=null;say('이 브라우저에서는 녹음할 수 없어요')}}}
+if(SR&&!INCLAUDE){$('mic').hidden=$('micnote').hidden=false;$('mic').innerHTML=ico('microphone')+'30초 말로 남기기';$('mic').onclick=()=>{if(rec)return stopMic();const base=$('text').value;try{rec=new SR;rec.lang='ko-KR';rec.continuous=rec.interimResults=true;rec.onresult=e=>{$('text').value=((base?base+' ':'')+[...e.results].map(r=>r[0].transcript).join(' ')).slice(0,1500)};rec.onerror=()=>say('목소리를 듣지 못했어요. 글로 적어주세요');rec.onend=()=>{rec=null;clearTimeout(mt);$('mic').classList.remove('on');$('mic').innerHTML=ico('microphone')+'30초 말로 남기기';$('text').oninput()};rec.start();$('mic').classList.add('on');$('mic').innerHTML=ico('stop-fill')+'그만 듣기';say('듣고 있어요. 30초 동안 말해주세요');mt=setTimeout(stopMic,3e4)}catch{rec=null;say('이 브라우저에서는 녹음할 수 없어요')}}}
 for(const p of document.querySelectorAll('.word'))p.innerHTML=`<svg viewBox="0 0 190 62" role="img" aria-label="밤서랍"><path fill-rule="evenodd" d="${WORD}"/></svg>`;
-document.querySelectorAll('[data-i]').forEach(e=>{const n=e.dataset.i;if(ICON[n])e.innerHTML=ico(n)+(e.closest('#tabs')&&ICON[n+'-fill']?ico(n+'-fill'):'')+e.innerHTML});
+document.querySelectorAll('[data-i]').forEach(e=>{const n=e.dataset.i;if(ICON[n])e.innerHTML=ico(n)+e.innerHTML});
 
 go(mine.length?'home':'start');
-askAI();knit($('side'));
+askAI();
