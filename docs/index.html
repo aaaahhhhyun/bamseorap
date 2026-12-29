@@ -230,7 +230,7 @@ let AI={on:false,left:0},busy=null;
 const askAI=async()=>{try{const r=await fetch(API,{headers:{accept:'application/json'}});if(!r.ok||!/json/.test(r.headers.get('content-type')))throw 0;const j=await r.json();AI={on:!!j.on,left:j.left|0,by:j.by,why:j.why}}catch{AI={on:false,left:0}}for(const e of document.querySelectorAll('.by'))e.textContent=who2();if(V==='born'||V==='look')paintFrames();if(V==='redraw')redraw()};
 const who2=()=>AI.by==='both'?'Cloudflare나 Google의 AI':'Google의 그림 AI';
 const offWhy=()=>INCLAUDE?'이 미리보기에서는 AI 그리기가 꺼져 있어요. 공개 사이트에서 열려요.':AI.on?AI.why==='me'?'오늘 그릴 수 있는 장면을 모두 그렸어요. 내일 다시 그릴 수 있어요.':'오늘 준비한 그림이 모두 나갔어요. 꿈을 넣어두면 다음에 이어서 그릴 수 있어요.':'지금은 AI가 쉬고 있어요. 꿈을 넣어두면 나중에 그릴 수 있어요.';
-async function frame(el,x,btn){const s=x.scenes[x.pick??x.scenes.length-1];if(busy===x){el.className='frame wait';el.innerHTML=`<div class="orbit">${bead(x.a,x.b,88)}<u></u><u></u><u></u></div><p><b class="t17">서랍지기가 장면을 만들고 있어요</b><br><span class="c2">30초쯤 걸려요</span></p>`;knit(el);return}
+async function frame(el,x,btn){const s=x.scenes[x.pick??x.scenes.length-1];if(busy===x){el.className='frame wait';el.innerHTML=`<div class="orbit">${bead(x.a,x.b,88)}<u></u><u></u><u></u></div><p><b class="t17">서랍지기가 장면을 만들고 있어요</b><br><span class="c2">10초쯤 걸려요</span></p>`;knit(el);return}
  if(s){const u=await pic(s);el.className='frame';el.innerHTML=u?`<img src="${u}" alt="AI가 그린 꿈의 장면"><em>AI 재현 · ${STYLE.find(k=>k[0]===s.style)?.[1]||''}</em>`:'<p>그림을 찾지 못했어요</p>';return}
  el.className='frame empty';if(HEAVY.test(x.text)){el.innerHTML='<p>이 꿈은 그림으로 그리지 않고 글로만 지킬게요.<br><span class="c2 t13">깨어난 뒤에도 마음이 무겁다면 혼자 두지 말고 자살예방상담전화 109에 말해보세요. 24시간 열려 있어요.</span></p>';return}
  if(!AI.on||AI.left<1){el.innerHTML=`<p class="c2">${offWhy()}</p>`;return}
